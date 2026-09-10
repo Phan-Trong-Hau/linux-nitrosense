@@ -10,8 +10,9 @@ A lightweight, zero-bloat, direct hardware controller for **Acer Nitro 5 (AN515-
 - 🔥 **Fan Max (Turbo) Mode**: Forces CPU & GPU fans to 100% speed for heavy workloads/gaming.
 - ⚫ **Keyboard Backlight Turn-Off on Boot**: Systemd service that automatically turns off the red keyboard backlight upon booting/logging into Linux (0% brightness).
 - 🔴 **Keyboard Backlight Control**: Toggle keyboard backlight on (100%) or off (0%) via CLI or interactive menu.
+- ⚡ **No Sudo / No Password Needed**: Easily configured with passwordless privileges for seamless terminal and keybinding usage.
 - 📊 **Telemetry**: Real-time readout of CPU/GPU temperature sensors and actual fan RPM.
-- ⚡ **Zero Background Overhead**: Uses Linux in-tree `ec_sys` driver. Consumes 0% CPU and 0 MB RAM when idle.
+- 🌿 **Zero Background Overhead**: Uses Linux in-tree `ec_sys` driver. Consumes 0% CPU and 0 MB RAM when idle.
 
 ---
 
@@ -34,7 +35,7 @@ This project interacts directly with the Acer Embedded Controller (EC) via `/sys
 
 ## 🚀 Installation
 
-Clone this repository and run the installer:
+Clone this repository and run the installer once:
 
 ```bash
 git clone https://github.com/Phan-Trong-Hau/linux-nitrosense.git
@@ -43,17 +44,20 @@ sudo ./install.sh
 ```
 
 The installer will:
-1. Copy the `fan` command to `/usr/local/bin/fan`.
-2. Configure `ec_sys` module with write permissions (`write_support=1`).
-3. Enable `turn-off-kbd.service` to turn off the backlight automatically at startup.
+1. Install the `fan` command to `/usr/local/bin/fan`.
+2. Configure passwordless execution so you can run `fan` without `sudo`.
+3. Configure `ec_sys` module with write permissions (`write_support=1`).
+4. Enable `turn-off-kbd.service` to turn off the backlight automatically at startup.
 
 ---
 
 ## 📖 Usage
 
+You do **NOT** need `sudo` to run these commands:
+
 ### Interactive Menu
 ```bash
-sudo fan
+fan
 ```
 
 ```text
@@ -76,13 +80,13 @@ sudo fan
 ### Direct CLI Commands
 ```bash
 # Fan control
-sudo fan max       # Spin fans at 100% (Turbo)
-sudo fan auto      # Revert fans to automatic mode
-sudo fan status    # Display temperatures and fan RPM
+fan max       # Spin fans at 100% (Turbo)
+fan auto      # Revert fans to automatic mode
+fan status    # Display temperatures and fan RPM
 
 # Keyboard backlight control
-sudo fan kbd-off   # Turn off keyboard backlight (0%)
-sudo fan kbd-on    # Turn on keyboard backlight (100%)
+fan kbd-off   # Turn off keyboard backlight (0%)
+fan kbd-on    # Turn on keyboard backlight (100%)
 ```
 
 ---
