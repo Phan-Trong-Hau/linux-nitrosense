@@ -1,0 +1,11 @@
+[Unit]
+Description=Turn off keyboard backlight on boot (Acer Nitro 5)
+After=multi-user.target graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/turn_off_kbd.py
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target graphical.target
