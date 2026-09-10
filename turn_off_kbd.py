@@ -8,7 +8,7 @@ import sys
 import time
 
 if os.geteuid() != 0:
-    print("Run as root")
+    print("Error: Root privileges required")
     sys.exit(1)
 
 if not os.path.exists("/sys/kernel/debug/ec/ec0/io"):
@@ -20,12 +20,11 @@ ec_path = "/sys/kernel/debug/ec/ec0/io"
 if os.path.exists(ec_path):
     try:
         with open(ec_path, "r+b", buffering=0) as f:
-            # Register 0x19: 0x00 = 0% brightness (Turns off keyboard backlight)
             f.seek(0x19)
             f.write(bytes([0x00]))
             f.flush()
-            print("✓ Da tat den ban phim thanh cong (Brightness = 0%)!")
+            print("✓ Keyboard backlight turned off successfully (Brightness = 0%)!")
     except Exception as e:
-        print("Loi ghi EC:", e)
+        print(f"Error writing to EC: {e}")
 else:
-    print("Khong tim thay EC.")
+    print(f"Error: EC interface not found at {ec_path}")

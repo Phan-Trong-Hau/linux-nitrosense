@@ -8,7 +8,7 @@ import sys
 import time
 
 if os.geteuid() != 0:
-    print("Vui long chay voi quyen root: sudo fan")
+    print("Error: Root privileges required. Run with: sudo fan")
     sys.exit(1)
 
 def init_ec():
@@ -18,7 +18,7 @@ def init_ec():
         os.system("modprobe ec_sys write_support=1 2>/dev/null")
         time.sleep(0.4)
     if not os.path.exists(ec_path):
-        print("Loi: Khong the truy cap giao dien EC tai", ec_path)
+        print(f"Error: Unable to access EC interface at {ec_path}")
         sys.exit(1)
     return open(ec_path, "r+b", buffering=0)
 
@@ -38,21 +38,21 @@ def read_status(f):
         "gpu_rpm": gpu_rpm,
         "cpu_temp": cpu_temp,
         "gpu_temp": gpu_temp,
-        "mode": "🔥 MAX (TURBO 100%)" if is_max else "🍃 AUTO (Tự động êm ái)",
-        "kbd": "🔴 Đang BẬT" if kbd_bright > 0 else "⚫ Đang TẮT (0%)",
+        "mode": "🔥 MAX (TURBO 100%)" if is_max else "🍃 AUTO (Dynamic)",
+        "kbd": "🔴 ON (100%)" if kbd_bright > 0 else "⚫ OFF (0%)",
         "kbd_bright": kbd_bright
     }
 
 def set_fan_max(f):
     f.seek(0x21); f.write(bytes([0x20])) # GPU Turbo
     f.seek(0x22); f.write(bytes([0x08])) # CPU Turbo
-    f.seek(0x2C); f.write(bytes([0x04])) # Extreme performance mode
+    f.seek(0x2C); f.write(bytes([0x04])) # Nitro Extreme Mode
     f.flush()
 
 def set_fan_auto(f):
     f.seek(0x21); f.write(bytes([0x10])) # GPU Auto
     f.seek(0x22); f.write(bytes([0x04])) # CPU Auto
-    f.seek(0x2C); f.write(bytes([0x01])) # Default mode
+    f.seek(0x2C); f.write(bytes([0x01])) # Nitro Default Mode
     f.flush()
 
 def set_kbd_off(f):
@@ -64,52 +64,52 @@ def set_kbd_on(f):
     f.flush()
 
 def print_banner(info):
-    print("\n" + "="*48)
-    print("      ĐIỀU KHIỂN QUẠT & BÀN PHÍM ACER NITRO 5     ")
-    print("="*48)
-    print(f"  • Nhiệt độ:       CPU: {info['cpu_temp']}°C  |  GPU: {info['gpu_temp']}°C")
-    print(f"  • Tốc độ quạt:    CPU: {info['cpu_rpm']} RPM  |  GPU: {info['gpu_rpm']} RPM")
-    print(f"  • Chế độ quạt:    {info['mode']}")
-    print(f"  • Đèn bàn phím:   {info['kbd']}")
-    print("="*48)
+    print("\n" + "="*50)
+    print("     ACER NITRO 5 FAN & KEYBOARD CONTROLLER      ")
+    print("="*50)
+    print(f"  • Temperature:   CPU: {info['cpu_temp']}°C  |  GPU: {info['gpu_temp']}°C")
+    print(f"  • Fan Speed:     CPU: {info['cpu_rpm']} RPM  |  GPU: {info['gpu_rpm']} RPM")
+    print(f"  • Fan Profile:   {info['mode']}")
+    print(f"  • Keyboard LED:  {info['kbd']}")
+    print("="*50)
 
 def interactive_menu(f):
     while True:
         info = read_status(f)
         print_banner(info)
-        print("  [1] BẬT quạt TỐI ĐA (Ép chạy 100% khi chơi game)")
-        print("  [2] TẮT ép quạt -> Trở về TỰ ĐỘNG (Êm ái)")
-        print("  [3] TẮT ĐÈN bàn phím ngay lập tức (0%)")
-        print("  [4] BẬT LẠI ĐÈN bàn phím (100%)")
-        print("  [5] Làm mới")
-        print("  [0] Thoát")
-        print("-" * 48)
+        print("  [1] Force Fan MAX (100% Turbo for gaming/render)")
+        print("  [2] Revert Fan to AUTO (Quiet / Temperature-based)")
+        print("  [3] Turn OFF Keyboard Backlight (0%)")
+        print("  [4] Turn ON Keyboard Backlight (100%)")
+        print("  [5] Refresh Status")
+        print("  [0] Exit")
+        print("-" * 50)
         try:
-            choice = input("👉 Nhập lựa chọn [0-5]: ").strip()
+            choice = input("👉 Enter choice [0-5]: ").strip()
         except (KeyboardInterrupt, EOFError):
-            print("\nĐã thoát.")
+            print("\nExiting.")
             break
 
         if choice == "1":
             set_fan_max(f)
-            print("\n>> ĐÃ BẬT QUẠT MAX!")
+            print("\n>> Fans set to MAX (Turbo)! Spinning up...")
             time.sleep(1)
         elif choice == "2":
             set_fan_auto(f)
-            print("\n>> ĐÃ CHUYỂN VỀ TỰ ĐỘNG!")
+            print("\n>> Fans set to AUTO! Slowing down to quiet mode...")
             time.sleep(1)
         elif choice == "3":
             set_kbd_off(f)
-            print("\n>> ĐÃ TẮT ĐÈN BÀN PHÍM!")
+            print("\n>> Keyboard backlight turned OFF (0%)!")
             time.sleep(0.8)
         elif choice == "4":
             set_kbd_on(f)
-            print("\n>> ĐÃ BẬT ĐÈN BÀN PHÍM!")
+            print("\n>> Keyboard backlight turned ON (100%)!")
             time.sleep(0.8)
         elif choice == "5":
             time.sleep(0.3)
         elif choice in ("0", "q", "exit"):
-            print("\nĐã thoát. Chúc bạn làm việc vui vẻ!")
+            print("\nExited.")
             break
 
 def main():
@@ -119,21 +119,21 @@ def main():
             arg = sys.argv[1].lower()
             if arg in ("1", "max", "on", "turbo"):
                 set_fan_max(f)
-                print("✓ Đã BẬT QUẠT MAX (100%)!")
+                print("✓ Fan set to MAX (Turbo 100%)!")
             elif arg in ("2", "auto", "off", "default"):
                 set_fan_auto(f)
-                print("✓ Đã chuyển quạt về TỰ ĐỘNG (Êm ái)!")
+                print("✓ Fan reverted to AUTO mode!")
             elif arg in ("3", "kbd-off", "light-off", "kbdoff"):
                 set_kbd_off(f)
-                print("✓ Đã TẮT ĐÈN BÀN PHÍM (0%)!")
+                print("✓ Keyboard backlight turned OFF (0%)!")
             elif arg in ("4", "kbd-on", "light-on", "kbdon"):
                 set_kbd_on(f)
-                print("✓ Đã BẬT ĐÈN BÀN PHÍM (100%)!")
+                print("✓ Keyboard backlight turned ON (100%)!")
             elif arg in ("5", "status", "info"):
                 info = read_status(f)
                 print_banner(info)
             else:
-                print("Lệnh: fan [max | auto | kbd-off | kbd-on | status]")
+                print("Usage: fan [max | auto | kbd-off | kbd-on | status]")
         else:
             interactive_menu(f)
     finally:

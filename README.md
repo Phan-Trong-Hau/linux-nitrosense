@@ -1,6 +1,6 @@
 # Acer Nitro 5 (AN515-56) Linux Fan & Backlight Controller
 
-A lightweight, zero-bloat, direct hardware controller for **Acer Nitro 5 (AN515-56)** on Linux. Replaces proprietary Acer NitroSense without running background daemons or requiring custom kernel drivers.
+A lightweight, zero-bloat, direct hardware controller for **Acer Nitro 5 (AN515-56)** on Linux. Replaces proprietary Acer NitroSense without running heavy background daemons or requiring unstable out-of-tree kernel drivers.
 
 ---
 
@@ -37,7 +37,8 @@ This project interacts directly with the Acer Embedded Controller (EC) via `/sys
 Clone this repository and run the installer:
 
 ```bash
-cd Settings/nitrosense
+git clone https://github.com/Phan-Trong-Hau/linux-nitrosense.git
+cd linux-nitrosense
 sudo ./install.sh
 ```
 
@@ -56,20 +57,20 @@ sudo fan
 ```
 
 ```text
-================================================
-      ĐIỀU KHIỂN QUẠT & BÀN PHÍM ACER NITRO 5     
-================================================
-  • Nhiệt độ:       CPU: 48°C  |  GPU: 38°C
-  • Tốc độ quạt:    CPU: 2100 RPM  |  GPU: 2000 RPM
-  • Chế độ quạt:    🍃 AUTO (Tự động êm ái)
-  • Đèn bàn phím:   ⚫ Đang TẮT (0%)
-================================================
-  [1] BẬT quạt TỐI ĐA (Ép chạy 100% khi chơi game)
-  [2] TẮT ép quạt -> Trở về TỰ ĐỘNG (Êm ái)
-  [3] TẮT ĐÈN bàn phím ngay lập tức (0%)
-  [4] BẬT LẠI ĐÈN bàn phím (100%)
-  [5] Làm mới
-  [0] Thoát
+==================================================
+     ACER NITRO 5 FAN & KEYBOARD CONTROLLER      
+==================================================
+  • Temperature:   CPU: 48°C  |  GPU: 38°C
+  • Fan Speed:     CPU: 2100 RPM  |  GPU: 2000 RPM
+  • Fan Profile:   🍃 AUTO (Dynamic)
+  • Keyboard LED:  ⚫ OFF (0%)
+==================================================
+  [1] Force Fan MAX (100% Turbo for gaming/render)
+  [2] Revert Fan to AUTO (Quiet / Temperature-based)
+  [3] Turn OFF Keyboard Backlight (0%)
+  [4] Turn ON Keyboard Backlight (100%)
+  [5] Refresh Status
+  [0] Exit
 ```
 
 ### Direct CLI Commands
