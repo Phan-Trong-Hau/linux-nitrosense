@@ -8,6 +8,16 @@ fi
 
 echo "=== UNINSTALLING ACER NITRO 5 CONTROLLER ==="
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Remove the temperature tray indicators of the calling user
+if [ -n "$SUDO_USER" ] && [ "$SUDO_USER" != "root" ]; then
+    if ! sudo -u "$SUDO_USER" -H XDG_RUNTIME_DIR="/run/user/$(id -u "$SUDO_USER")" \
+        "$SCRIPT_DIR/temperature-indicator/uninstall.sh"; then
+        echo "Warning: tray indicators were not removed."
+    fi
+fi
+
 # 1. Stop and remove systemd service
 echo "[1/4] Removing systemd service..."
 systemctl stop turn-off-kbd.service 2>/dev/null || true

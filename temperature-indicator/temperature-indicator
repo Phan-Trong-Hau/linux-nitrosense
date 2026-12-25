@@ -1,0 +1,186 @@
+#!/usr/bin/python3
+"""CPU/GPU temperature tray indicators for COSMIC (2 second refresh)."""
+import concurrent.futures
+import signal
+import sys
+import subprocess
+from pathlib import Path
+import cairo
+from dasbus.connection import SessionMessageBus
+from dasbus.signal import Signal
+from gi.repository import GLib
+
+INTERFACE = '''<node><interface name="org.kde.StatusNotifierItem">
+<property name="Category" type="s" access="read"/>
+<property name="Id" type="s" access="read"/>
+<property name="Title" type="s" access="read"/>
+<property name="Status" type="s" access="read"/>
+<property name="IconName" type="s" access="read"/>
+<property name="IconPixmap" type="a(iiay)" access="read"/>
+<property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
+<property name="ItemIsMenu" type="b" access="read"/>
+<method name="Activate"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>
+<signal name="NewIcon"/><signal name="NewTitle"/><signal name="NewToolTip"/>
+</interface></node>'''
+
+
+def cpu_temperature():
+    for hw in Path('/sys/class/hwmon').glob('hwmon*'):
+        try:
+            if (hw / 'name').read_text().strip() != 'coretemp':
+                continue
+            values = [int(p.read_text()) / 1000 for p in hw.glob('temp*_input')]
+            return round(max(values)) if values else None
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def gpu_temperature():
+    try:
+        result = subprocess.run(
+            ['/usr/bin/nvidia-smi', '--query-gpu=temperature.gpu',
+             '--format=csv,noheader,nounits'], capture_output=True, text=True,
+            timeout=1.5, check=True)
+        return round(max(float(line) for line in result.stdout.splitlines()))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+class TemperatureItem:
+    __dbus_xml__ = INTERFACE
+
+    def __init__(self, label):
+        self.label = label
+        self.temperature = None
+        self.NewIcon = Signal()
+        self.NewTitle = Signal()
+        self.NewToolTip = Signal()
+
+    @property
+    def Category(self): return 'Hardware'
+    @property
+    def Id(self): return 'temperature-' + self.label.lower()
+    @property
+    def Title(self): return f'{self.label}: {self.temperature}°C' if self.temperature is not None else f'{self.label}: unavailable'
+    @property
+    def Status(self): return 'Active'
+    @property
+    def IconName(self): return ''
+    @property
+    def ItemIsMenu(self): return False
+    @property
+    def ToolTip(self):
+        name = 'CPU — Bộ xử lý' if self.label == 'CPU' else 'GPU — Card đồ họa NVIDIA'
+        if self.temperature is None:
+            reading = 'Hiện chưa đọc được nhiệt độ.'
+        else:
+            level = ('Mát · màu xanh' if self.temperature < 60 else
+                     'Ấm · màu vàng' if self.temperature < 80 else
+                     'Nóng · màu đỏ')
+            reading = f'Nhiệt độ hiện tại: {self.temperature}°C\n{level}'
+        description = (reading + '\n\nC = CPU · G = GPU'
+                       + '\nXanh: dưới 60°C · Vàng: 60–79°C · Đỏ: từ 80°C'
+                       + '\nTự cập nhật mỗi 2 giây.')
+        return ('', [], name, description)
+    @property
+    def IconPixmap(self):
+        size = 64
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+        ctx = cairo.Context(surface)
+        if self.temperature is None:
+            color = (.65, .68, .72)
+        elif self.temperature < 60:
+            color = (.25, .90, .48)
+        elif self.temperature < 80:
+            color = (1.0, .80, .15)
+        else:
+            color = (1.0, .28, .25)
+        ctx.select_font_face('Open Sans Condensed', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        # Keep digits and suffix at the same size without stretching glyphs.
+        number = str(self.temperature) if self.temperature is not None else '--'
+        text = number + self.label[0]
+        ctx.set_font_size(60)
+        ext = ctx.text_extents(text)
+        scale = min(62 / max(ext.width, 1), 60 / max(ext.height, 1))
+        ctx.set_font_size(60 * scale)
+        ext = ctx.text_extents(text)
+        ctx.move_to((size - ext.width) / 2 - ext.x_bearing,
+                    (size - ext.height) / 2 - ext.y_bearing)
+        ctx.set_source_rgb(*color)
+        ctx.show_text(text)
+        surface.flush()
+        # Cairo is native-endian BGRA on this host; SNI uses network-order ARGB.
+        import sys
+        data = bytes(surface.get_data())
+        if sys.byteorder == 'little':
+            data = b''.join(data[i:i+4][::-1] for i in range(0, len(data), 4))
+        return [(size, size, data)]
+
+    def Activate(self, x, y):
+        # COSMIC's SNI host has no hover tooltip; expose details on click.
+        GLib.idle_add(self.show_details)
+
+    def show_details(self):
+        tip = self.ToolTip
+        bus = SessionMessageBus()
+        try:
+            notifications = bus.get_proxy('org.freedesktop.Notifications',
+                                          '/org/freedesktop/Notifications')
+            self.notification_id = notifications.Notify(
+                'Nhiệt độ CPU/GPU', getattr(self, 'notification_id', 0),
+                'utilities-system-monitor', tip[2], tip[3], [], {}, 8000)
+        except Exception as error:
+            print(f'Cannot show temperature details: {error}', file=sys.stderr)
+        return False
+
+    def update(self, value):
+        if value != self.temperature:
+            self.temperature = value
+            self.NewIcon.emit()
+            self.NewTitle.emit()
+            self.NewToolTip.emit()
+
+
+class App:
+    def __init__(self):
+        self.items = [TemperatureItem(sys.argv[1] if len(sys.argv) > 1 else 'CPU')]
+        self.buses = []
+        self.pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        self.pending = None
+        for item in self.items:
+            bus = SessionMessageBus()
+            bus.publish_object('/StatusNotifierItem', item)
+            self.buses.append(bus)
+        self.registered_owner = None
+        self.tick()
+        GLib.timeout_add(2000, self.tick)
+
+    def apply(self, values):
+        for item in self.items:
+            item.update(values[0] if item.label == 'CPU' else values[1])
+        self.pending = None
+        return False
+
+    def tick(self):
+        try:
+            dbus = self.buses[0].get_proxy('org.freedesktop.DBus', '/org/freedesktop/DBus')
+            owner = dbus.GetNameOwner('org.kde.StatusNotifierWatcher')
+            if owner != self.registered_owner:
+                for bus, item in zip(self.buses, self.items):
+                    bus.get_proxy('org.kde.StatusNotifierWatcher', '/StatusNotifierWatcher').RegisterStatusNotifierItem(bus.connection.get_unique_name())
+                self.registered_owner = owner
+        except Exception:
+            self.registered_owner = None
+        if self.pending is None:
+            self.pending = self.pool.submit(lambda: (cpu_temperature(), gpu_temperature()))
+            self.pending.add_done_callback(lambda future: GLib.idle_add(self.apply, future.result()))
+        return True
+
+
+if __name__ == '__main__':
+    loop = GLib.MainLoop()
+    app = App()
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
+    loop.run()

@@ -55,6 +55,18 @@ systemctl daemon-reload
 systemctl enable turn-off-kbd.service
 systemctl start turn-off-kbd.service
 
+# Optional: CPU/GPU temperature tray indicators, installed for the calling user
+if [ -n "$SUDO_USER" ] && [ "$SUDO_USER" != "root" ]; then
+    echo "[extra] Installing temperature tray indicators for $SUDO_USER..."
+    if command -v apt-get >/dev/null; then
+        apt-get install -y python3-dasbus python3-cairo python3-gi || true
+    fi
+    if ! sudo -u "$SUDO_USER" -H XDG_RUNTIME_DIR="/run/user/$(id -u "$SUDO_USER")" \
+        "$SCRIPT_DIR/temperature-indicator/install.sh"; then
+        echo "Warning: tray indicators were not installed; the fan tool is unaffected."
+    fi
+fi
+
 echo ""
 echo "=== INSTALLATION COMPLETED SUCCESSFULLY! ==="
 echo "You can now run 'fan' directly without sudo or passwords:"

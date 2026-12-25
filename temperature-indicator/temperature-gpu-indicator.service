@@ -1,0 +1,12 @@
+[Unit]
+Description=GPU temperature in the system tray
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/temperature-indicator GPU
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -91,6 +91,28 @@ fan kbd-on    # Turn on keyboard backlight (100%)
 
 ---
 
+## 🌡️ Temperature Tray Indicators
+
+Two tray icons for the COSMIC panel (or any StatusNotifierItem tray): CPU (`60C`) and GPU (`42G`), refreshed every 2 seconds. Green is below 60°C, yellow is 60–79°C, red is 80°C and above. Click an icon for details.
+
+`sudo ./install.sh` installs them for your user. To install only the indicators:
+
+```bash
+sudo apt install python3-dasbus python3-cairo python3-gi
+./temperature-indicator/install.sh     # without sudo
+```
+
+Unlike the `fan` command, these run in the background as systemd user services.
+
+If the GPU icon shows `--G`:
+
+1. Run `nvidia-smi`. If it fails, the NVIDIA driver is not loaded. After a kernel update, `dkms status` must list `nvidia` for the kernel shown by `uname -r`.
+2. If `nvidia-smi` works, restart the icon: `systemctl --user restart temperature-gpu-indicator`.
+
+NVIDIA driver 620 reports temperatures with decimals (`41.97`), which older copies of this script could not parse.
+
+---
+
 ## 🗑️ Uninstallation
 
 To remove all scripts and services:
