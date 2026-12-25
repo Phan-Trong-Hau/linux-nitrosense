@@ -33,12 +33,19 @@ def read_status(f):
     cpu_mode = buf[0x22]
     kbd_bright = buf[0x19]
     is_max = (cpu_mode == 0x08 or gpu_mode == 0x20)
+    if cpu_mode == 0x0C and gpu_mode == 0x30:
+        mode = ("🌤 MID (50%)" if buf[0x37] == buf[0x3A] == 50 else
+                f"MANUAL (CPU {buf[0x37]}% / GPU {buf[0x3A]}%)")
+    elif is_max:
+        mode = "🔥 MAX (TURBO 100%)"
+    else:
+        mode = "🍃 AUTO (Dynamic)"
     return {
         "cpu_rpm": cpu_rpm,
         "gpu_rpm": gpu_rpm,
         "cpu_temp": cpu_temp,
         "gpu_temp": gpu_temp,
-        "mode": "🔥 MAX (TURBO 100%)" if is_max else "🍃 AUTO (Dynamic)",
+        "mode": mode,
         "kbd": "🔴 ON (100%)" if kbd_bright > 0 else "⚫ OFF (0%)",
         "kbd_bright": kbd_bright
     }
@@ -48,6 +55,25 @@ def set_fan_max(f):
     f.seek(0x22); f.write(bytes([0x08])) # CPU Turbo
     f.seek(0x2C); f.write(bytes([0x04])) # Nitro Extreme Mode
     f.flush()
+
+def set_fan_mid(f):
+    # Manual mode/speed registers shared by the AN515-56 family.
+    try:
+        f.seek(0x2C); f.write(bytes([0x01])) # Default performance profile
+        f.seek(0x37); f.write(bytes([50]))   # CPU target duty (%)
+        f.seek(0x3A); f.write(bytes([50]))   # GPU target duty (%)
+        f.seek(0x22); f.write(bytes([0x0C])) # CPU Manual
+        f.seek(0x21); f.write(bytes([0x30])) # GPU Manual
+        f.flush()
+        info = read_status(f)
+        if info["mode"] != "🌤 MID (50%)":
+            raise OSError("EC did not retain MID settings")
+    except (OSError, ValueError):
+        set_fan_auto(f)
+        raise
+    print("✓ Fan set to MID (50%)!")
+    return True
+
 
 def set_fan_auto(f):
     f.seek(0x21); f.write(bytes([0x10])) # GPU Auto
@@ -82,10 +108,11 @@ def interactive_menu(f):
         print("  [3] Turn OFF Keyboard Backlight (0%)")
         print("  [4] Turn ON Keyboard Backlight (100%)")
         print("  [5] Refresh Status")
+        print("  [6] Fan MID (50%)")
         print("  [0] Exit")
         print("-" * 50)
         try:
-            choice = input("👉 Enter choice [0-5]: ").strip()
+            choice = input("👉 Enter choice [0-6]: ").strip()
         except (KeyboardInterrupt, EOFError):
             print("\nExiting.")
             break
@@ -106,6 +133,9 @@ def interactive_menu(f):
             set_kbd_on(f)
             print("\n>> Keyboard backlight turned ON (100%)!")
             time.sleep(0.8)
+        elif choice == "6":
+            set_fan_mid(f)
+            time.sleep(1)
         elif choice == "5":
             time.sleep(0.3)
         elif choice in ("0", "q", "exit"):
@@ -120,6 +150,9 @@ def main():
             if arg in ("1", "max", "on", "turbo"):
                 set_fan_max(f)
                 print("✓ Fan set to MAX (Turbo 100%)!")
+            elif arg in ("6", "mid", "medium"):
+                if not set_fan_mid(f):
+                    sys.exit(1)
             elif arg in ("2", "auto", "off", "default"):
                 set_fan_auto(f)
                 print("✓ Fan reverted to AUTO mode!")
@@ -133,7 +166,7 @@ def main():
                 info = read_status(f)
                 print_banner(info)
             else:
-                print("Usage: fan [max | auto | kbd-off | kbd-on | status]")
+                print("Usage: fan [max | mid | auto | kbd-off | kbd-on | status]")
         else:
             interactive_menu(f)
     finally:
